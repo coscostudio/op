@@ -642,21 +642,24 @@ export const updateNavPageState = (
   applyNavVisualState(shouldCondense(), immediate, skipVisibility);
 };
 
+const normalizePath = (path: string) => (path.length > 1 ? path.replace(/\/+$/, '') : path);
+
 /**
- * Updates w--current on nav links to match the current pathname.
- * Webflow only sets this class on hard load — call after every barba transition.
+ * Updates w--current + aria-current="page" on links to match `href` (default: the current URL).
+ * Webflow only sets these on hard load. Called as a barba transition starts (with the next URL,
+ * so the active nav pill switches right away) and again once the new container is in.
  * Skips links with no real destination (empty href, hash-only) — these are modal/action triggers.
  */
-export const updateNavCurrentState = () => {
-  const currentPath = window.location.pathname;
+export const updateNavCurrentState = (href: string = window.location.href) => {
+  const currentPath = normalizePath(new URL(href, window.location.origin).pathname);
   document.querySelectorAll<HTMLAnchorElement>('a[href]').forEach((link) => {
     const raw = link.getAttribute('href') ?? '';
-    if (!raw || raw.startsWith('#') || raw.startsWith('mailto:')) return;
-    const linkPath = new URL(link.href, window.location.origin).pathname;
-    if (linkPath === currentPath) {
-      link.classList.add('w--current');
-    } else {
-      link.classList.remove('w--current');
-    }
+    if (!raw || raw.startsWith('#') || /^(mailto|tel):/.test(raw)) return;
+    const url = new URL(link.href, window.location.origin);
+    const isCurrent =
+      url.origin === window.location.origin && normalizePath(url.pathname) === currentPath;
+    link.classList.toggle('w--current', isCurrent);
+    if (isCurrent) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
   });
 };

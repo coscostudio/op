@@ -19,6 +19,7 @@ import {
   updateNavPageState,
 } from './features/nav';
 import { initRenderToReality } from './features/renderToReality';
+import { initSamePageLinks } from './features/samePageLinks';
 import { getStoredWorkViewMode, GRID_ITEM_SELECTOR, initWorkView } from './features/workView';
 
 const initIntroSequenceOnDomReady = () => {
@@ -34,6 +35,8 @@ initIntroSequenceOnDomReady();
 
 window.Webflow ||= [];
 window.Webflow.push(() => {
+  // Before barba.init: a link to the current page would otherwise trigger a full reload.
+  initSamePageLinks();
   initMobileNav();
   initNavClock();
 
@@ -57,10 +60,12 @@ window.Webflow.push(() => {
   });
 
   // Kill intro if the user navigates before it finishes.
-  barba.hooks.before(() => {
+  barba.hooks.before((data) => {
     destroyIntroSequence();
     closeMobileNav(false, true);
     expandNavLogoForTransition();
+    // Switch the active nav pill as the leave fade starts, not after the enter fade.
+    if (data?.next.url.href) updateNavCurrentState(data.next.url.href);
   });
 
   // Reset scroll on every page transition.
