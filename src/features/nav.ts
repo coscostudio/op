@@ -20,6 +20,8 @@ const TEXT_SECONDARY = 'var(--text-color--text-secondary)';
 const LIGHT_ACCENT = 'var(--base-color-brand--light-accent)';
 const TOP_SCROLL_THRESHOLD = 4;
 const CASE_TRIGGER_OFFSET = 4;
+/** Home: the logo condenses after scrolling this fraction of the viewport height. */
+const HOME_CONDENSE_VIEWPORT_FRACTION = 0.15;
 export const NAV_MOTION_DURATION = 0.52;
 export const NAV_MOTION_EASE = 'power3.inOut';
 const NAV_COLOR_DUR = NAV_MOTION_DURATION;
@@ -554,12 +556,14 @@ const applyNavTextState = (isActiveBg = false, immediate = false, skipVisibility
 
 const shouldCondense = () => {
   if (activeNamespace === 'home') {
-    const trigger = activeContainer?.querySelector<HTMLElement>('#home-2, .home-section-2');
-    if (!trigger || !trigger.getClientRects().length) return false;
-
-    const logo = document.querySelector<HTMLElement>('.nav-unified .logo-container');
-    const threshold = logo?.getBoundingClientRect().bottom ?? remToPx(3);
-    return trigger.getBoundingClientRect().top <= threshold;
+    // Condense a short way into the hero. The home page is barely taller than a desktop
+    // viewport, so waiting for #home-2 to reach the logo was often unreachable (1200×800:
+    // needed 762px of scroll, the page only scrolls 606px). Capped at half the scrollable
+    // distance so it's always reachable; no scroll (locked layout) = never condenses.
+    const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+    if (maxScroll <= TOP_SCROLL_THRESHOLD) return false;
+    const threshold = Math.min(window.innerHeight * HOME_CONDENSE_VIEWPORT_FRACTION, maxScroll / 2);
+    return window.scrollY > Math.max(threshold, TOP_SCROLL_THRESHOLD);
   }
 
   if (activeNamespace === 'work') {
